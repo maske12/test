@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f6f4; --card: #fff; --ink: #1a1a18; --muted: #6b6b66;
+    --line: #e3e3de; --accent: #2f6f4f; --warn: #a8622a; --bad: #a33b2f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16171a; --card:#1e1f23; --ink:#e9e9e6; --muted:#9a9a94;
+            --line:#2e2f34; --accent:#6fbf92; --warn:#d69a5f; --bad:#e0796a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 28px; font-size: .92rem; }
+  .meta { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:24px; }
+  .chip { background:var(--card); border:1px solid var(--line); border-radius:999px;
+          padding:4px 12px; font-size:.82rem; color:var(--muted); }
+  .chip b { color: var(--ink); font-weight:600; }
+  .notice { background:var(--card); border:1px solid var(--line); border-left:3px solid var(--warn);
+            border-radius:8px; padding:12px 16px; margin-bottom:24px; font-size:.88rem; }
+  .notice ul { margin:8px 0 0; padding-left:20px; }
+  ol.offers { list-style:none; margin:0; padding:0; display:grid; gap:14px; }
+  .offer { background:var(--card); border:1px solid var(--line); border-radius:12px;
+           padding:16px; display:grid; grid-template-columns: 104px 1fr auto; gap:16px;
+           align-items:start; }
+  .offer img { width:104px; height:104px; object-fit:cover; border-radius:8px; background:var(--line); }
+  .noimg { width:104px; height:104px; border-radius:8px; background:var(--line);
+           display:grid; place-items:center; color:var(--muted); font-size:.75rem; }
+  .offer h2 { font-size:1rem; margin:0 0 6px; font-weight:600; }
+  .offer h2 a { color:inherit; text-decoration:none; }
+  .offer h2 a:hover { text-decoration:underline; }
+  .facts { color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:4px 14px; }
+  .flags { margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; }
+  .flag { font-size:.76rem; padding:2px 9px; border-radius:6px;
+          background:color-mix(in srgb, var(--warn) 16%, transparent); color:var(--warn); }
+  .right { text-align:right; min-width:118px; }
+  .price { font-size:1.35rem; font-weight:650; letter-spacing:-0.02em; }
+  .ref { color:var(--muted); font-size:.8rem; }
+  .save { color:var(--accent); font-weight:600; font-size:.84rem; }
+  .doubt { color:var(--warn); font-weight:600; font-size:.84rem; }
+  /* Décomposition du score: une bande horizontale sous les caractéristiques,
+     pour que la carte reste basse même avec cinq composantes. */
+  .bars { margin-top:10px; display:flex; flex-wrap:wrap; gap:4px 14px; }
+  .bar { display:flex; flex-direction:column; gap:3px; min-width:74px; }
+  .bar span { font-size:.7rem; color:var(--muted); letter-spacing:.01em; }
+  .track { display:block; height:4px; background:var(--line); border-radius:2px; overflow:hidden; }
+  .fill { display:block; height:4px; background:var(--accent); border-radius:2px; }
+  .badge { display:inline-block; background:var(--accent); color:#fff; border-radius:6px;
+           padding:2px 8px; font-size:.78rem; font-weight:600; }
+  .src { font-size:.76rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  footer { margin-top:40px; color:var(--muted); font-size:.8rem; border-top:1px solid var(--line);
+           padding-top:16px; }
+  @media (max-width: 640px) {
+    .offer { grid-template-columns: 72px 1fr; }
+    .offer img, .noimg { width:72px; height:72px; }
+    .right { grid-column: 1 / -1; text-align:left; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>{{ query.keywords }}</h1>
+  <p class="sub">{{ offers|length }} offre(s) retenue(s) — recherche du {{ generated_at }}</p>
+
+  <div class="meta">
+    {% if query.near %}<span class="chip">autour de <b>{{ query.origin.label if query.origin else query.near }}</b></span>{% endif %}
+    {% if query.radius_km %}<span class="chip">rayon <b>{{ query.radius_km|int }} km</b></span>{% endif %}
+    {% if query.min_price is not none or query.max_price is not none %}
+      <span class="chip">prix <b>{{ query.min_price|int if query.min_price is not none else '0' }} – {{ query.max_price|int if query.max_price is not none else '∞' }} €</b></span>
+    {% endif %}
+    {% for r in reports if r.ok %}
+      <span class="chip">{{ r.name }} <b>{{ r.kept }}</b> retenue(s) / {{ r.fetched }}</span>
+    {% endfor %}
+  </div>
+
+  {% if failures %}
+  <div class="notice">
+    <strong>Sources indisponibles sur ce passage</strong>
+    <ul>{% for f in failures %}<li><b>{{ f.name }}</b> — {{ f.message }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  <ol class="offers">
+  {% for o in offers %}
+    <li class="offer">
+      {% if o.image_url %}<img src="{{ o.image_url }}" alt="" loading="lazy">
+      {% else %}<div class="noimg">sans photo</div>{% endif %}
+      <div>
+        <div class="src">{{ o.source }}{% for s in o.other_sources %} · aussi sur {{ s }}{% endfor %}</div>
+        <h2><a href="{{ o.url }}" target="_blank" rel="noopener">{{ o.title }}</a></h2>
+        <div class="facts">
+          <span>{{ o.condition.value }}</span>
+          {% if o.distance_km is not none %}<span>{{ o.distance_km }} km</span>
+          {% elif o.shipping_available %}<span>expédition</span>{% endif %}
+          {% if o.location and o.location.city %}<span>{{ o.location.city }}</span>{% endif %}
+          {% if o.seller_name %}<span>{{ o.seller_name }}</span>{% endif %}
+          {% if o.age_days is not none %}<span>il y a {{ o.age_days|round(0)|int }} j</span>{% endif %}
+        </div>
+        {% if o.flags %}<div class="flags">{% for f in o.flags %}<span class="flag">{{ f }}</span>{% endfor %}</div>{% endif %}
+        {% if o.score_breakdown %}
+        <div class="bars">
+          {% for name, value in o.score_breakdown.items() %}
+          <div class="bar">
+            <span>{{ name }}</span>
+            <span class="track"><span class="fill" style="width: {{ (value * 100)|round(0)|int }}%"></span></span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      <div class="right">
+        <span class="badge">{{ o.score }}</span>
+        <div class="price">{{ '%.0f'|format(o.price) if o.price is not none else '—' }} €</div>
+        {% if o.shipping_cost %}<div class="ref">+ {{ '%.0f'|format(o.shipping_cost) }} € de frais</div>{% endif %}
+        {% if o.reference_price %}
+          <div class="ref">réf. {{ '%.0f'|format(o.reference_price) }} €</div>
+          {% if o.total_price and o.total_price < o.reference_price %}
+            {# Un écart signalé comme suspect ne doit pas s'afficher en vert:
+               ce n'est pas une économie tant qu'elle n'est pas vérifiée. #}
+            <div class="{{ 'doubt' if o.suspicious else 'save' }}">−{{ ((1 - o.total_price / o.reference_price) * 100)|round(0)|int }} %</div>
+          {% endif %}
+        {% endif %}
+      </div>
+    </li>
+  {% else %}
+    <li class="offer"><div style="grid-column:1/-1">Aucune offre ne correspond aux critères.</div></li>
+  {% endfor %}
+  </ol>
+
+  <footer>
+    Score sur 100 = prix (45 %) · distance (20 %) · fraîcheur (13 %) · état (12 %) · fiabilité (10 %).
+    Le prix de référence est la médiane des annonces comparables de cette recherche, pas une cote officielle.
+  </footer>
+</div>
+</body>
+</html>

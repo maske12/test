@@ -1,0 +1,58 @@
+# Copie ce fichier en `config.toml` et adapte-le. Tout est optionnel.
+
+[defaults]
+# Repris par toutes les recherches, sauf si la ligne de commande dit autrement.
+near = "Lyon"
+radius_km = 30
+limit_per_source = 60
+
+# --- Réglages par plateforme -------------------------------------------------
+
+[sources.ebay]
+# Clé gratuite: https://developer.ebay.com → application de production.
+# Peut aussi passer par les variables EBAY_CLIENT_ID / EBAY_CLIENT_SECRET.
+client_id = ""
+client_secret = ""
+marketplace = "EBAY_FR"
+country = "FR"
+
+[sources.leboncoin]
+# "relevance", "time" (plus récentes) ou "price"
+sort_by = "relevance"
+# Restreindre à une catégorie précise (id visible dans l'URL du site).
+# category_id = "55"
+
+[sources.vinted]
+domain = "www.vinted.fr"
+order = "newest_first"
+
+[sources.facebook]
+# Jamais actif sans --enable-facebook. Lis la section « Ce que ça implique »
+# du README avant de t'en servir.
+auth_state = "fb-auth.json"
+headless = true
+
+# --- Recherches récurrentes --------------------------------------------------
+# `offers run velo`  /  `offers watch velo --interval 30m`
+
+[[searches]]
+name = "velo"
+keywords = "vélo électrique"
+exclude = ["pièces", "cassé", "hs", "trottinette"]
+min_price = 300
+max_price = 900
+radius_km = 20
+sources = ["leboncoin", "facebook"]
+
+[[searches]]
+name = "perceuse"
+keywords = "perceuse visseuse Bosch 18V"
+max_price = 120
+conditions = ["neuf", "comme-neuf"]
+sources = ["leboncoin", "ebay"]
+
+[[searches]]
+name = "carhartt"
+keywords = "sweat Carhartt"
+max_price = 60
+sources = ["vinted"]
