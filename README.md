@@ -256,7 +256,7 @@ src/offers/
 pip install -e '.[dev]' && pytest
 ```
 
-106 tests, entièrement hors ligne : les réponses des plateformes sont des
+113 tests, entièrement hors ligne : les réponses des plateformes sont des
 fixtures, le géocodage et le réseau sont simulés.
 
 ---
@@ -275,6 +275,9 @@ fixtures, le géocodage et le réseau sont simulés.
   même plateforme ne le sont jamais.
 - **Facebook Marketplace ne donne ni l'état ni la date** sur ses cartes de
   résultat : ces composantes du score y restent neutres.
+- **Un refus de proxy et un blocage de plateforme se présentent tous deux
+  comme un `403`.** L'agent les distingue : un tunnel refusé indique une
+  politique réseau locale, pas une protection anti-bot à contourner.
 - **Le géocodage passe par des services externes** (API Adresse, Nominatim).
   S'ils sont injoignables, l'agent le dit clairement au lieu de prétendre que
   ton adresse n'existe pas, et ne met jamais l'échec en cache.

@@ -125,3 +125,96 @@ def test_facebook_handles_thousand_separators_and_free_items():
 def test_facebook_detects_delivery_mention():
     offer = parse_card(dict(FB_CARD, text=["450 €", "Vélo", "Livraison disponible", "Lyon"]))
     assert offer.shipping_available
+
+
+# --- Vinted: la séquence de requêtes réellement émise ------------------------
+# Faute de pouvoir appeler le site, on vérifie que la requête construite est
+# la bonne: page d'accueil pour la session, puis /api/v2/catalog/items.
+
+VINTED_CATALOG = {"items": [VINTED_ITEM], "pagination": {"total_entries": 1}}
+
+
+def _vinted_source(pages):
+    """Une source Vinted branchée sur un transport simulé, qui trace les appels."""
+    import httpx
+
+    from offers.sources.base import SourceContext
+    from offers.sources.vinted import VintedSource
+
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        if request.url.path == "/":
+            return httpx.Response(200, headers={"set-cookie": "_vinted_fr_session=abc; Path=/"},
+                                  text="<html>accueil</html>")
+        page = int(request.url.params.get("page", 1))
+        return httpx.Response(200, json=pages[page - 1] if page <= len(pages) else {"items": []})
+
+    source = VintedSource(SourceContext(settings={}))
+    # On ne remplace que le transport: garder les en-têtes réels du client est
+    # tout l'intérêt du test, qui vérifie ce qui part sur le réseau.
+    source.client._client = httpx.Client(
+        transport=httpx.MockTransport(handler),
+        headers=source.client._client.headers,
+        follow_redirects=True,
+    )
+    source.client.limiter.min_interval_s = 0
+    return source, seen
+
+
+def test_vinted_fetches_a_session_before_calling_the_api():
+    from offers.models import SearchQuery
+
+    source, seen = _vinted_source([VINTED_CATALOG])
+    offers = list(source.search(SearchQuery(keywords="sweat carhartt", limit_per_source=5)))
+
+    assert [r.url.path for r in seen] == ["/", "/api/v2/catalog/items"]
+    assert seen[0].url.host == "www.vinted.fr"
+    assert len(offers) == 1 and offers[0].title == "Sweat Carhartt taille M"
+
+
+def test_vinted_sends_the_expected_search_parameters():
+    from offers.models import SearchQuery
+
+    source, seen = _vinted_source([VINTED_CATALOG])
+    list(source.search(SearchQuery(
+        keywords="sweat carhartt", min_price=10, max_price=60, limit_per_source=5
+    )))
+
+    params = seen[1].url.params
+    assert params["search_text"] == "sweat carhartt"
+    assert params["price_from"] == "10" and params["price_to"] == "60"
+    assert params["per_page"] == "5" and params["currency"] == "EUR"
+    assert params["order"] == "newest_first"
+    assert seen[1].headers["accept"] == "application/json"
+
+
+def test_vinted_stops_on_a_short_page_without_asking_for_the_next():
+    """Une page incomplète est la dernière: la requête suivante est gâchée."""
+    from offers.models import SearchQuery
+
+    source, seen = _vinted_source([VINTED_CATALOG, {"items": []}])
+    offers = list(source.search(SearchQuery(keywords="sweat", limit_per_source=200)))
+    assert len(offers) == 1
+    assert [r.url.params.get("page") for r in seen[1:]] == ["1"]
+
+
+def test_vinted_follows_a_full_page_to_the_next_one():
+    from offers.models import SearchQuery
+
+    full = {"items": [dict(VINTED_ITEM, id=i) for i in range(96)]}
+    source, seen = _vinted_source([full, VINTED_CATALOG])
+    offers = list(source.search(SearchQuery(keywords="sweat", limit_per_source=200)))
+    assert [r.url.params.get("page") for r in seen[1:]] == ["1", "2"]
+    assert len(offers) == 97
+
+
+def test_vinted_reuses_the_session_across_pages():
+    from offers.models import SearchQuery
+
+    full = {"items": [dict(VINTED_ITEM, id=i) for i in range(96)]}
+    source, seen = _vinted_source([full, full, VINTED_CATALOG])
+    list(source.search(SearchQuery(keywords="sweat", limit_per_source=300)))
+    assert [r.url.path for r in seen].count("/") == 1  # une seule visite d'accueil
+    assert len(seen) == 4

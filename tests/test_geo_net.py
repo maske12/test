@@ -191,3 +191,31 @@ def test_annotate_distances_survives_an_unreachable_geocoder():
     offer.raw = {"city": "Lyon"}
     annotate_distances([offer], LYON, Geocoder(client=DeadClient()))
     assert offer.distance_km is None
+
+
+def test_a_refused_proxy_tunnel_is_not_a_platform_block():
+    """Un tunnel refusé se présente aussi en « 403 Forbidden »: il ne doit pas
+    envoyer chercher un contournement anti-bot côté plateforme."""
+    from offers.net import ProxyRefused
+
+    attempts = []
+
+    def handler(request):
+        attempts.append(1)
+        raise httpx.ProxyError("403 Forbidden")
+
+    client = HttpClient(retries=3, min_interval_s=0)
+    client._client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    with pytest.raises(ProxyRefused, match="proxy sortant refuse"):
+        client.get("https://www.vinted.fr/")
+    assert len(attempts) == 1  # inutile de réessayer une politique réseau
+
+
+def test_a_platform_403_is_still_reported_as_a_block():
+    client = HttpClient(retries=1, min_interval_s=0)
+    client._client = httpx.Client(
+        transport=httpx.MockTransport(lambda r: httpx.Response(403, text="nope"))
+    )
+    with pytest.raises(Blocked, match="anti-bot"):
+        client.get("https://www.vinted.fr/api/v2/catalog/items")

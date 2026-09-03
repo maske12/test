@@ -65,23 +65,28 @@ class VintedSource(Source):
         self._ensure_session()
         offers: list[Offer] = []
         page = 1
+        per_page = min(PAGE_SIZE, query.limit_per_source)
         while len(offers) < query.limit_per_source:
             params: dict[str, Any] = {
                 "page": page,
-                "per_page": min(PAGE_SIZE, query.limit_per_source),
+                "per_page": per_page,
                 "search_text": query.keywords,
                 "order": self.settings.get("order", "newest_first"),
                 "currency": "EUR",
             }
+            # Vinted attend des nombres simples: `10` et non `10.0`.
             if query.min_price is not None:
-                params["price_from"] = query.min_price
+                params["price_from"] = f"{query.min_price:g}"
             if query.max_price is not None:
-                params["price_to"] = query.max_price
+                params["price_to"] = f"{query.max_price:g}"
             data = self.client.get(f"{self.base}/api/v2/catalog/items", params=params).json()
             items = data.get("items") or []
-            if not items:
-                break
             offers.extend(parse_item(item, self.base) for item in items)
+            # Une page incomplète est forcément la dernière: demander la
+            # suivante coûte une requête et une seconde de limitation de débit
+            # à chaque recherche, pour un résultat toujours vide.
+            if len(items) < per_page:
+                break
             page += 1
             if page > 10:  # garde-fou: 10 pages suffisent largement
                 break

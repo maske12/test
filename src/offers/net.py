@@ -27,6 +27,16 @@ class Blocked(RuntimeError):
     """La plateforme a répondu, mais avec un mur anti-bot (403, captcha, 429)."""
 
 
+class ProxyRefused(RuntimeError):
+    """Le proxy sortant a refusé d'ouvrir le tunnel: rien n'a atteint la plateforme.
+
+    À ne surtout pas confondre avec `Blocked`: un refus de tunnel se présente
+    lui aussi comme un « 403 Forbidden », et le prendre pour une réponse de la
+    plateforme envoie chercher un contournement anti-bot là où le problème est
+    une politique réseau locale.
+    """
+
+
 class RateLimiter:
     """Un intervalle minimal entre deux requêtes vers un même hôte."""
 
@@ -85,18 +95,26 @@ class HttpClient:
 
     def request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
         """Requête avec backoff exponentiel; lève `Blocked` sur mur anti-bot."""
+        host = httpx.URL(url).host
         last_error: Exception | None = None
         for attempt in range(self.retries):
             self.limiter.wait()
             try:
                 response = self._client.request(method, url, **kwargs)
+            except httpx.ProxyError as exc:
+                # Une politique réseau ne changera pas d'avis au 2e essai.
+                raise ProxyRefused(
+                    f"le proxy sortant refuse la connexion vers {host} ({exc}). "
+                    "Rien n'a atteint la plateforme — vérifie HTTPS_PROXY et la "
+                    "politique réseau de ton environnement."
+                ) from exc
             except httpx.HTTPError as exc:  # réseau, DNS, timeout
                 last_error = exc
                 log.debug("%s %s a échoué (essai %d): %s", method, url, attempt + 1, exc)
             else:
                 if response.status_code in (403, 401, 429) or _looks_like_captcha(response):
                     raise Blocked(
-                        f"{response.status_code} sur {httpx.URL(url).host} "
+                        f"{response.status_code} sur {host} "
                         "(protection anti-bot). Essaie --browser ou un proxy."
                     )
                 if response.status_code >= 500:

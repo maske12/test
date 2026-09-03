@@ -16,7 +16,7 @@ from .config import CACHE_DIR, Config
 from .dedupe import deduplicate
 from .geo import Geocoder, annotate_distances
 from .models import Offer, SearchQuery, SearchResult, SourceReport
-from .net import Blocked
+from .net import Blocked, ProxyRefused
 from .scoring import rank
 from .sources import build_sources, source_names
 
@@ -103,7 +103,7 @@ class Agent:
         start = time.monotonic()
         try:
             offers = [o for o in source.search(query) if o.source_id]
-        except Blocked as exc:
+        except (Blocked, ProxyRefused) as exc:
             return [], SourceReport(
                 source.name, ok=False, elapsed_s=time.monotonic() - start, message=str(exc)
             )
