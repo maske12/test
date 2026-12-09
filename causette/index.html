@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Causette – parler une langue</title>
+<meta name="claude:search" content="Application d'entraînement à l'oral en langues étrangères : on choisit une langue, un niveau et une mise en situation (café, aéroport, entretien…) puis on discute avec un partenaire IA qui corrige chaque phrase, traduit et suggère quoi répondre. Interface de messagerie sarcelle et corail avec série de jours, points et carnet de vocabulaire. Comprend un onglet d'améliorations tirées des avis d'utilisateurs d'apps de conversation IA, comme un tuteur de langue type chatbot.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: chaleureux, encourageant, comme un ami patient qui parle la langue.
+   IDEA: une messagerie de voyage — chaque scénario est une carte postale d'un lieu.
+   PICTURE: la conversation elle-même, au centre, avec corrections dépliées sous chaque bulle.
+   COLOUR and TYPE: sarcelle profond dominant, blanc, corail en accent ; Fredoka titres, Nunito Sans texte.
+   LAYOUT: colonne réglages + scénarios à gauche, chat à droite ; empilé sous 860px. */
+:root{color-scheme:light dark;--bg:light-dark(#f3faf9,#0a1f1d);--card:light-dark(#fff,#112b28);--ink:light-dark(#0f2624,#e6f4f1);--mut:light-dark(#4d6a66,#9dbab5);--teal:#0b5e57;--teal2:light-dark(#d6efeb,#173d39);--coral:#f26a4b;--coral2:light-dark(#ffe3db,#4a2219);--ok:light-dark(#1d7a43,#6fd49a);--line:light-dark(#d5e6e3,#23443f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:700}
+button:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+header{background:var(--teal);color:#fff;padding:12px max(4vw,16px);display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+header h1{font-size:28px;display:flex;align-items:center;gap:10px}
+header nav{display:flex;gap:6px;margin-inline-start:auto;flex-wrap:wrap}
+header nav a{color:#fff;text-decoration:none;padding:10px 14px;border-radius:10px;font-weight:700}
+header nav a[aria-current]{background:rgba(255,255,255,.18)}
+.stats{display:flex;gap:14px;font-weight:800}
+.stats span{background:rgba(255,255,255,.14);padding:6px 12px;border-radius:999px;white-space:nowrap}
+main{max-width:1240px;margin:0 auto;padding:20px max(3vw,12px)}
+.app{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:20px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.panel h2{font-size:20px;margin-bottom:10px}
+label{display:block;font-size:14px;font-weight:700;color:var(--mut);margin:10px 0 4px}
+select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+.scen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+.scen button{background:var(--teal2);text-align:start;padding:10px;min-height:64px;font-weight:700;line-height:1.25;display:flex;flex-direction:column;gap:2px}
+.scen button small{font-weight:400;color:var(--mut);font-size:13px}
+.scen button[aria-pressed=true]{background:var(--teal);color:#fff}.scen button[aria-pressed=true] small{color:#cfe9e5}
+.toggle{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:15px}
+.toggle input{width:20px;height:20px;accent-color:var(--teal)}
+.chat{display:flex;flex-direction:column;height:min(78vh,760px);padding:0;overflow:hidden}
+.chathead{display:flex;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.avatar{width:46px;height:46px;flex:none}
+.chathead h2{font-size:19px;margin:0}.chathead p{margin:0;color:var(--mut);font-size:14px}
+.chathead button{margin-inline-start:auto;background:var(--teal2)}
+#log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:78%;display:flex;flex-direction:column;gap:6px}
+.msg.me{align-self:flex-end;align-items:flex-end}
+.bub{padding:10px 14px;border-radius:18px;background:var(--teal2);border-bottom-left-radius:6px;overflow-wrap:anywhere}
+.me .bub{background:var(--teal);color:#fff;border-radius:18px;border-bottom-right-radius:6px}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.tools button{min-height:32px;padding:0 10px;font-size:13px;background:transparent;border:1px solid var(--line);border-radius:999px;color:var(--mut)}
+.tr{font-size:14px;color:var(--mut);font-style:italic}
+.fix{font-size:14px;border-radius:12px;padding:8px 12px;max-width:100%}
+.fix.good{background:light-dark(#e3f6ea,#143524);color:var(--ok)}
+.fix.bad{background:var(--coral2)}
+.fix b{display:block}
+.fix del{opacity:.75}.fix ins{text-decoration:none;font-weight:800;color:var(--coral)}
+.sys{align-self:center;font-size:13px;color:var(--mut);text-align:center;max-width:90%}
+.hints{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 8px}
+.hints button{background:var(--coral2);min-height:36px;font-size:14px;font-weight:600;border-radius:999px;text-align:start}
+form.compose{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line);align-items:flex-end}
+textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:16px;background:var(--bg);min-height:46px;max-height:140px}
+.send{background:var(--coral);color:#fff}
+.mic{background:var(--teal2);width:46px;padding:0}.mic[data-on]{background:var(--coral);color:#fff}
+.typing{color:var(--mut);font-size:14px}
+.vocab{margin-top:16px}
+.vocab ul{list-style:none;padding:0;margin:0;display:grid;gap:6px;max-height:220px;overflow:auto}
+.vocab li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:4px 0;font-size:15px}
+.vocab li span:last-child{color:var(--mut);text-align:end}
+.empty{color:var(--mut);font-size:14px}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+/* report */
+.report{border:2px solid var(--coral);border-radius:16px;padding:12px 14px;background:var(--card);align-self:stretch}
+.report h3{font-size:18px;margin-bottom:6px}
+.bars{display:grid;gap:6px;margin:8px 0}
+.bar{display:grid;grid-template-columns:8em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px}
+.bar i{display:block;height:10px;border-radius:9px;background:var(--teal2)}.bar i b{display:block;height:100%;border-radius:9px;background:var(--coral)}
+.bar span:last-child{text-align:right}
+/* improvements */
+#ameliorations{display:none}
+.band h2{font-size:clamp(30px,4vw,44px);margin-bottom:8px}
+.lead{font-size:18px;max-width:68ch;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:20px}
+.imp{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.imp h3{font-size:20px;margin:6px 0 8px}
+.imp .q{font-style:italic;color:var(--mut);border-inline-start:3px solid var(--coral);padding-inline-start:10px;margin:0 0 10px;font-size:15px}
+.tag{display:inline-block;font-size:13px;font-weight:800;padding:3px 10px;border-radius:999px;background:var(--teal2)}
+.tag.p1{background:var(--coral);color:#fff}
+.imp .done{color:var(--ok);font-weight:700;font-size:14px;margin-top:8px}
+.src{font-size:14px;color:var(--mut);margin-top:24px}.src a{color:inherit}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.chat{height:72vh}.setup{order:2}}
+@media(max-width:600px){.msg{max-width:92%}header h1{font-size:24px}.stats{font-size:14px}}
+@media(prefers-reduced-motion:no-preference){.msg{animation:pop .25s ease-out}@keyframes pop{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<header>
+  <h1><svg class="avatar" viewBox="0 0 48 48" aria-hidden="true" style="width:36px;height:36px"><circle cx="24" cy="24" r="22" fill="#fff"/><path d="M12 20c0-6 5-10 12-10s12 4 12 10-5 10-12 10c-2 0-4 0-5-1l-6 4 1-6c-1-2-2-4-2-7z" fill="#f26a4b"/><circle cx="19" cy="20" r="2" fill="#fff"/><circle cx="29" cy="20" r="2" fill="#fff"/></svg>Causette</h1>
+  <div class="stats" aria-label="Progression"><span id="streak">0 jour</span><span id="xp">0 pts</span></div>
+  <nav><a href="#app" id="navApp">Pratiquer</a><a href="#ameliorations" id="navImp">Améliorations</a></nav>
+</header>
+
+<main id="app">
+  <div class="app">
+    <aside class="panel setup">
+      <h2>Ta séance</h2>
+      <label for="lang">Langue à pratiquer</label>
+      <select id="lang"></select>
+      <label for="level">Niveau</label>
+      <select id="level">
+        <option value="A1">A1 – Débutant</option><option value="A2" selected>A2 – Élémentaire</option>
+        <option value="B1">B1 – Intermédiaire</option><option value="B2">B2 – Avancé</option><option value="C1">C1 – Autonome</option>
+      </select>
+      <label>Mise en situation</label>
+      <div class="scen" id="scen"></div>
+      <label class="toggle"><input type="checkbox" id="explainFr" checked> Explications en français</label>
+      <label class="toggle"><input type="checkbox" id="autoSpeak"> Lire les réponses à voix haute</label>
+      <label for="rate">Vitesse de la voix</label>
+      <select id="rate"><option value="0.75">Lente</option><option value="0.9" selected>Posée</option><option value="1">Normale</option><option value="1.15">Rapide</option></select>
+      <div class="vocab">
+        <h2>Mon carnet</h2>
+        <ul id="vocab"></ul>
+      </div>
+    </aside>
+
+    <section class="panel chat" aria-label="Conversation">
+      <div class="chathead">
+        <svg class="avatar" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#0b5e57"/><circle cx="24" cy="20" r="9" fill="#ffd7c9"/><path d="M8 42c3-9 9-12 16-12s13 3 16 12" fill="#f26a4b"/><path d="M15 18c1-7 5-9 9-9s9 3 9 9c-3-3-6-4-9-4s-6 1-9 4z" fill="#3a2a22"/></svg>
+        <div><h2 id="partner">Lucía</h2><p id="scenDesc">Au café</p></div>
+        <button type="button" id="endBtn">Terminer et bilan</button>
+      </div>
+      <div id="log" aria-live="polite"></div>
+      <div class="hints" id="hints"></div>
+      <form class="compose" id="compose">
+        <button type="button" class="mic" id="mic" hidden aria-label="Parler"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
+        <textarea id="input" rows="1" placeholder="Écris (ou dicte) ta réponse…" aria-label="Ta réponse"></textarea>
+        <button class="send" id="sendBtn">Envoyer</button>
+      </form>
+    </section>
+  </div>
+</main>
+
+<section id="ameliorations" class="band">
+  <div style="max-width:1240px;margin:0 auto">
+    <h2>Ce que les utilisateurs reprochent aux apps de conversation IA, et nos réponses</h2>
+    <p class="lead">Synthèse des avis publiés sur l'App Store, JustUseApp et le test de Languatalk pour Pingo AI (note moyenne autour de 4,6/5, mais des critiques récurrentes). Chaque point devient une amélioration ; celles marquées « déjà dans le prototype » sont testables dans l'onglet Pratiquer.</p>
+    <div class="grid" id="impGrid"></div>
+    <p class="src">Sources : <a href="https://justuseapp.com/en/app/6738882620/language-learning-pingo-ai/reviews">JustUseApp – avis</a> · <a href="https://languatalk.com/blog/pingo-ai-review/">Languatalk – test de Pingo AI</a> · <a href="https://apps.apple.com/app/id6738882620">App Store</a>. Les citations sont des paraphrases courtes d'avis publics.</p>
+  </div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LANGS=[["es","Espagnol","Lucía"],["en","Anglais","Emma"],["it","Italien","Marco"],["de","Allemand","Jonas"],["pt-BR","Portugais (Brésil)","Ana"],["ja","Japonais","Yuki"],["ar","Arabe","Nour"],["fr","Français (pour non-francophones)","Camille"]];
+const SCEN=[["cafe","Au café","Commander et bavarder"],["airport","Aéroport","Enregistrement, retard"],["hotel","Hôtel","Réserver, réclamer"],["doctor","Chez le médecin","Décrire des symptômes"],["job","Entretien d'embauche","Se présenter"],["friend","Nouvel ami","Discussion libre"],["shop","Magasin","Essayer, rendre"],["directions","Demander son chemin","Se repérer"]];
+const IMPS=[
+ {p:"p1",t:"Paywall jugé trop agressif",q:"« Une seule conversation gratuite, c'est trop peu »",a:"Offrir 3 conversations par jour gratuites et tous les scénarios débutants ; payant seulement pour l'illimité et les rapports détaillés. Afficher le prix avant l'essai.",d:0},
+ {p:"p1",t:"Résiliation difficile",q:"« Impossible d'annuler l'abonnement, aucune aide »",a:"Bouton « Résilier » dans les réglages en 2 clics, rappel 3 jours avant la fin de l'essai, remboursement automatique si aucune séance après achat.",d:0},
+ {p:"p1",t:"Bugs qui bloquent l'app",q:"« L'app reste figée, inutilisable après l'achat annuel »",a:"Sauvegarde locale de la séance, reprise automatique, mode texte de secours si la voix échoue, et bouton « signaler » qui joint la conversation.",d:1},
+ {p:"p1",t:"L'IA ne corrige pas assez",q:"« Elle laisse passer mes erreurs »",a:"Chaque phrase est analysée : version corrigée, mot fautif surligné, règle expliquée en une ligne. Une phrase juste est aussi signalée comme juste.",d:1},
+ {p:"",t:"Pas d'explications de grammaire",q:"« Rien pour ceux qui veulent comprendre la règle »",a:"Explication de la règle dans la langue maternelle (option Explications en français), plus un bilan de fin de séance avec les points à revoir.",d:1},
+ {p:"",t:"Reconnaissance vocale capricieuse",q:"« L'écoute ne fonctionne pas »",a:"Dictée avec texte modifiable avant envoi : on voit ce que l'app a compris et on corrige au lieu d'être pénalisé.",d:1},
+ {p:"",t:"Interface uniquement en anglais",q:"« Je voulais que mes parents l'utilisent dans leur langue »",a:"Langue d'interface et d'explication séparée de la langue apprise ; ici tout est en français, y compris pour apprendre le français.",d:1},
+ {p:"",t:"Trop rapide pour les débutants",q:"« Les réponses sont longues et trop vites »",a:"Longueur des réponses calée sur le niveau CECR, vitesse de lecture réglable, traduction à la demande sous chaque bulle.",d:1},
+ {p:"",t:"Peur de parler, blocage",q:"« Je n'ose pas parler à des natifs »",a:"Suggestions de réponses cliquables quand on sèche, sans pénalité ; ton bienveillant imposé au partenaire.",d:1},
+ {p:"",t:"Pas de suivi du vocabulaire",q:"« J'oublie les mots vus la veille »",a:"Carnet alimenté automatiquement par les mots nouveaux ; prochaine étape : révisions espacées et quiz de 2 minutes avant chaque séance.",d:1},
+ {p:"",t:"Motivation sur la durée",q:"« Super au début, puis on décroche »",a:"Série de jours et points ; à venir : objectifs hebdomadaires, défis entre amis, rappel à l'heure choisie.",d:1},
+ {p:"",t:"Évaluation de la prononciation",q:"« Je ne sais pas si mon accent est compréhensible »",a:"À venir : score de prononciation par phonème et réécoute comparée (ma voix / voix modèle).",d:0}
+];
+let st={lang:"es",scen:"cafe",xp:0,streak:0,last:"",vocab:[]};
+try{Object.assign(st,JSON.parse(localStorage.getItem("causette")||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem("causette",JSON.stringify(st))}catch(e){}};
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
+let hist=[],stats={sent:0,good:0,errors:[]},busy=false,sample=null,tts=null,dict=null;
+
+$("#lang").innerHTML=LANGS.map(l=>`<option value="${l[0]}">${l[1]}</option>`).join("");
+$("#lang").value=st.lang;
+const lang=()=>LANGS.find(l=>l[0]===st.lang)||LANGS[0];
+const scen=()=>SCEN.find(s=>s[0]===st.scen)||SCEN[0];
+function drawScen(){$("#scen").innerHTML=SCEN.map(s=>`<button type="button" data-s="${s[0]}" aria-pressed="${s[0]===st.scen}">${s[1]}<small>${s[2]}</small></button>`).join("")}
+function drawStats(){$("#streak").textContent=st.streak+(st.streak>1?" jours":" jour")+" de série";$("#xp").textContent=st.xp+" pts"}
+function drawVocab(){const v=st.vocab.filter(x=>x.lang===st.lang);$("#vocab").innerHTML=v.length?v.slice().reverse().map(x=>`<li><span>${esc(x.word)}</span><span>${esc(x.meaning)}</span></li>`).join(""):`<li class="empty">Les mots nouveaux de tes conversations arrivent ici.</li>`}
+function drawImps(){$("#impGrid").innerHTML=IMPS.map(i=>`<article class="imp"><span class="tag ${i.p}">${i.p?"Priorité haute":"Amélioration"}</span><h3>${i.t}</h3><p class="q">${i.q}</p><p>${i.a}</p>${i.d?'<p class="done">✓ Déjà dans le prototype</p>':''}</article>`).join("")}
+
+function add(html,cls){const d=document.createElement("div");d.className=cls;d.innerHTML=html;$("#log").append(d);$("#log").scrollTop=1e9;return d}
+function partnerMsg(text,tr,demo){
+  const d=add(`<div class="bub"></div><div class="tr" hidden></div><div class="tools"><button type="button" data-a="tr">Traduire</button><button type="button" data-a="say" ${tts?"":"hidden"} class="sayb">Écouter</button></div>`,"msg");
+  d.querySelector(".bub").textContent=text;const t=d.querySelector(".tr");t.textContent=tr||"";
+  d.dataset.text=text;if(demo)add("Exemple de conversation — envoie un message pour commencer avec l'IA.","sys");
+  if($("#autoSpeak").checked&&!demo)speak(text);
+}
+function myMsg(text){const d=add(`<div class="bub"></div>`,"msg me");d.querySelector(".bub").textContent=text;return d}
+function showFix(el,f){
+  if(!f)return;const x=document.createElement("div");
+  if(f.ok){x.className="fix good";x.innerHTML=`<b>Bien dit !</b>`;if(f.tip){x.append(document.createTextNode(f.tip))}}
+  else{x.className="fix bad";x.innerHTML=`<b>Version correcte</b><ins></ins><div class="ex"></div>`;x.querySelector("ins").textContent=f.corrected||"";x.querySelector(".ex").textContent=f.explanation||""}
+  el.append(x);$("#log").scrollTop=1e9;
+}
+function setHints(h){$("#hints").innerHTML=(h||[]).slice(0,3).map(t=>`<button type="button">${esc(t)}</button>`).join("")}
+function reset(){
+  hist=[];stats={sent:0,good:0,errors:[]};$("#log").innerHTML="";setHints([]);
+  $("#partner").textContent=lang()[2];$("#scenDesc").textContent=scen()[1]+" · "+lang()[1]+" · "+$("#level").value;
+  if(st.lang==="es"&&st.scen==="cafe"&&!sample){
+    partnerMsg("¡Hola! Bienvenido al Café Sol. ¿Qué te pongo?","Bonjour ! Bienvenue au Café Sol. Qu'est-ce que je te sers ?",false);
+    const m=myMsg("Quiero un café con leche y un croissant, por favor.");
+    showFix(m,{ok:true,tip:"Pour être plus poli, essaie « Me pone… » ou « Quisiera… »."});
+    partnerMsg("¡Perfecto! ¿Lo tomas aquí o para llevar?","Parfait ! Tu le prends ici ou à emporter ?",true);
+    setHints(["Para llevar, por favor.","Aquí, gracias.","¿Cuánto cuesta?"]);
+  } else add(`Clique sur « Commencer » ou écris ton premier message en ${esc(lang()[1].toLowerCase())}.`,"sys");
+  if(sample&&!hist.length){add(`<button type="button" class="send" id="startBtn">Commencer la conversation</button>`,"sys")}
+}
+
+function prompt(userText){
+  const L=lang(),S=scen(),lvl=$("#level").value,fr=$("#explainFr").checked;
+  const sys=`Tu es ${L[2]}, partenaire de conversation bienveillant et natif pour un apprenant de niveau ${lvl} (CECR) en ${L[1]}. Mise en situation : ${S[1]} (${S[2]}). Joue ton rôle dans la scène, reste naturel, adapte la longueur et le vocabulaire au niveau (A1-A2 : phrases courtes, 1-2 phrases). Termine souvent par une question pour relancer.
+Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour :
+{"reply":"ta réplique en ${L[1]}","translation":"traduction française de ta réplique","correction":${userText?`{"ok":true|false,"corrected":"phrase de l'apprenant corrigée en ${L[1]} si ok=false","explanation":"règle expliquée en une phrase ${fr?"en français":"en "+L[1]}","tip":"si ok=true, astuce facultative pour sonner plus naturel, en français","topic":"nom court du point de grammaire ou de vocabulaire, en français"}`:"null"},"hints":["3 réponses possibles courtes en ${L[1]} que l'apprenant pourrait dire ensuite"],"vocab":[{"word":"1 à 2 mots utiles ou nouveaux de ta réplique","meaning":"sens en français"}]}
+Corrige vraiment : grammaire, accords, vocabulaire, registre. Une petite faute d'accent ou de ponctuation à l'écrit ne compte pas comme erreur.`;
+  const msgs=[{role:"user",content:sys+"\n\n"+(hist.length?"Historique :\n"+hist.map(h=>(h.role==="user"?"Apprenant: ":L[2]+": ")+h.content).join("\n")+"\n\n":"")+(userText?"Dernier message de l'apprenant : "+userText:"Ouvre la conversation dans la scène.")}];
+  return msgs;
+}
+function parse(t){const a=t.indexOf("{"),b=t.lastIndexOf("}");return JSON.parse(t.slice(a,b+1))}
+async function turn(userText){
+  if(busy)return;
+  if(!sample){add("L'IA n'est pas disponible dans cette vue. Ouvre l'app sur claude.ai pour discuter.","sys");return}
+  busy=true;$("#sendBtn").disabled=true;setHints([]);
+  const sb=$("#startBtn");if(sb)sb.parentElement.remove();
+  let mine=null;if(userText){mine=myMsg(userText);stats.sent++}
+  const ty=add("…","sys typing");ty.textContent=lang()[2]+" écrit…";
+  try{
+    const r=await sample(prompt(userText),{cache:false,modelTier:"default"});
+    const j=parse(r.text);ty.remove();
+    if(userText){hist.push({role:"user",content:userText});const c=j.correction;showFix(mine,c);
+      if(c){if(c.ok){stats.good++;st.xp+=10}else{stats.errors.push({said:userText,fix:c.corrected,topic:c.topic||"",ex:c.explanation||""});st.xp+=4}}
+      const t=today();if(st.last!==t){const y=new Date();y.setDate(y.getDate()-1);const ys=y.getFullYear()+"-"+(y.getMonth()+1)+"-"+y.getDate();st.streak=st.last===ys?st.streak+1:1;st.last=t}}
+    hist.push({role:"assistant",content:j.reply});
+    partnerMsg(j.reply,j.translation);setHints(j.hints);
+    for(const v of (j.vocab||[]))if(v&&v.word&&!st.vocab.some(x=>x.lang===st.lang&&x.word.toLowerCase()===String(v.word).toLowerCase()))st.vocab.push({lang:st.lang,word:String(v.word),meaning:String(v.meaning||"")});
+    save();drawStats();drawVocab();
+  }catch(e){ty.remove();
+    const m=e&&e.code==="rate_limited"?"Beaucoup de messages d'un coup : attends quelques secondes puis réessaie.":e&&e.code==="not_granted"?"L'accès à l'IA a été refusé pour cette page.":"Réponse illisible, ton message est gardé : réessaie.";
+    add(esc(m),"sys");if(userText&&mine){mine.remove();stats.sent--;$("#input").value=userText}}
+  busy=false;$("#sendBtn").disabled=false;
+}
+function report(){
+  if(!stats.sent){add("Envoie au moins un message pour obtenir un bilan.","sys");return}
+  const pct=Math.round(stats.good/stats.sent*100);const topics={};stats.errors.forEach(e=>{const k=e.topic||"Divers";topics[k]=(topics[k]||0)+1});
+  const d=add(`<h3>Bilan de la séance</h3><div class="bars"><div class="bar"><span>Phrases justes</span><i><b style="width:${pct}%"></b></i><span>${pct} %</span></div><div class="bar"><span>Messages</span><i><b style="width:${Math.min(100,stats.sent*10)}%"></b></i><span>${stats.sent}</span></div></div><div class="rp"></div>`,"report");
+  const rp=d.querySelector(".rp");
+  if(!stats.errors.length){rp.textContent="Aucune erreur : passe au niveau supérieur ou change de scène !"}
+  else{const h=document.createElement("p");h.innerHTML="<b>À revoir :</b> ";h.append(document.createTextNode(Object.entries(topics).map(([k,v])=>k+(v>1?" ×"+v:"")).join(", ")));rp.append(h);
+    const ul=document.createElement("ul");stats.errors.forEach(e=>{const li=document.createElement("li");li.innerHTML="<del></del> → <ins></ins>";li.querySelector("del").textContent=e.said;li.querySelector("ins").textContent=e.fix;ul.append(li)});rp.append(ul)}
+  st.xp+=20;save();drawStats();
+}
+async function speak(text){if(!tts)return;try{await tts.speak(text,{language:st.lang,rate:+$("#rate").value})}catch(e){}}
+
+$("#scen").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.scen=b.dataset.s;save();drawScen();reset()});
+$("#lang").addEventListener("change",e=>{st.lang=e.target.value;save();drawVocab();reset()});
+$("#level").addEventListener("change",reset);
+$("#rate").addEventListener("change",()=>{if(tts)try{tts.setRate(+$("#rate").value)}catch(e){}});
+$("#endBtn").addEventListener("click",report);
+$("#hints").addEventListener("click",e=>{const b=e.target.closest("button");if(b){$("#input").value=b.textContent;$("#input").focus()}});
+$("#log").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.id==="startBtn"){turn(null);return}
+  const m=b.closest(".msg");if(!m)return;
+  if(b.dataset.a==="tr"){const t=m.querySelector(".tr");if(t.textContent){t.hidden=!t.hidden;b.textContent=t.hidden?"Traduire":"Masquer"}else b.textContent="Pas de traduction"}
+  if(b.dataset.a==="say")speak(m.dataset.text)});
+$("#compose").addEventListener("submit",e=>{e.preventDefault();const v=$("#input").value.trim();if(!v||busy)return;$("#input").value="";turn(v)});
+$("#input").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#compose").requestSubmit()}});
+$("#mic").addEventListener("click",()=>{if(!dict)return;if($("#mic").dataset.on!==undefined){dict.stop().catch(()=>{});return}
+  dict.start().catch(err=>{if(err&&err.code==="not_granted")$("#mic").hidden=true})});
+
+function route(){const imp=location.hash==="#ameliorations";$("#app").style.display=imp?"none":"";$("#ameliorations").style.display=imp?"block":"none";
+  $("#navImp").toggleAttribute("aria-current",imp);$("#navApp").toggleAttribute("aria-current",!imp)}
+addEventListener("hashchange",route);
+
+drawScen();drawStats();drawVocab();drawImps();route();reset();
+
+if(window.claude&&claude.use){
+  claude.use("sample").then(s=>{if(s){sample=s;reset()}}).catch(()=>{});
+  claude.use("tts").then(t=>{if(!t)return;tts=t;document.querySelectorAll(".sayb").forEach(b=>b.hidden=false)}).catch(()=>{});
+  claude.use("dictation").then(d=>{if(!d)return;dict=d;const mic=$("#mic");mic.hidden=false;let base="";
+    d.onState(({state})=>{if(state==="listening"){mic.dataset.on="";base=$("#input").value?$("#input").value+" ":""}else delete mic.dataset.on});
+    d.onPartial(({text})=>{$("#input").value=base+text});
+    d.onFinal(({text})=>{base=base+text+" ";$("#input").value=base})}).catch(()=>{});
+}
+}
+</script>
+</body>
+</html>
